@@ -92,7 +92,7 @@ func (ec *EventController) UpdateEvent(c *gin.Context) {
 
 	var request entity.UpdateEventRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		response.BuildErrorResponse(c, errors.New("invalid request id"))
+		response.BuildErrorResponse(c, errors.New("invalid request body"))
 		return
 	}
 

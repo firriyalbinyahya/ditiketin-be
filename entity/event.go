@@ -28,14 +28,14 @@ type Event struct {
 }
 
 type UpdateEventRequest struct {
-	Name          string    `json:"name"`
-	Description   string    `json:"description"`
-	StartDate     time.Time `json:"start_date"`
-	EndDate       time.Time `json:"end_date"`
-	Location      string    `json:"location"`
-	TotalCapacity int       `json:"total_capacity" binding:"gt=0"`
-	Price         float64   `json:"price" binding:"gte=0"`
-	Status        string    `json:"status"`
+	Name          *string    `json:"name,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	StartDate     *time.Time `json:"start_date,omitempty"`
+	EndDate       *time.Time `json:"end_date,omitempty"`
+	Location      *string    `json:"location,omitempty"`
+	TotalCapacity *int       `json:"total_capacity,omitempty" binding:"omitempty,gt=0"`
+	Price         *float64   `json:"price,omitempty" binding:"omitempty,gte=0"`
+	Status        *string    `json:"status,omitempty"`
 }
 
 type PaginatedEvents struct {

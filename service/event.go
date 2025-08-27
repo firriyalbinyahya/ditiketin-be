@@ -71,34 +71,34 @@ func (es *EventService) UpdateEvent(id uint64, request *entity.UpdateEventReques
 	}
 
 	ticketsSold := event.TotalCapacity - event.AvailableTickets
-	if request.TotalCapacity > 0 && request.TotalCapacity < ticketsSold {
+	if request.TotalCapacity != nil && *request.TotalCapacity < ticketsSold {
 		return nil, fmt.Errorf("kapasitas baru tidak boleh kurang dari jumlah tiket yang sudah terjual (%d)", ticketsSold)
 	}
 
-	if request.Name != "" {
-		event.Name = request.Name
+	if request.Name != nil {
+		event.Name = *request.Name
 	}
-	if request.Description != "" {
-		event.Description = request.Description
+	if request.Description != nil {
+		event.Description = *request.Description
 	}
-	if !request.StartDate.IsZero() {
-		event.StartDate = request.StartDate
+	if request.StartDate != nil {
+		event.StartDate = *request.StartDate
 	}
-	if !request.EndDate.IsZero() {
-		event.EndDate = request.EndDate
+	if request.EndDate != nil {
+		event.EndDate = *request.EndDate
 	}
-	if request.Location != "" {
-		event.Location = request.Location
+	if request.Location != nil {
+		event.Location = *request.Location
 	}
-	if request.TotalCapacity > 0 {
-		event.TotalCapacity = request.TotalCapacity
-		event.AvailableTickets = request.TotalCapacity - ticketsSold
+	if request.TotalCapacity != nil {
+		event.TotalCapacity = *request.TotalCapacity
+		event.AvailableTickets = *request.TotalCapacity - ticketsSold
 	}
-	if request.Price >= 0 {
-		event.Price = request.Price
+	if request.Price != nil {
+		event.Price = *request.Price
 	}
-	if request.Status != "" {
-		event.Status = request.Status
+	if request.Status != nil {
+		event.Status = *request.Status
 	}
 
 	return es.EventRepository.UpdateEvent(event)

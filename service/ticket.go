@@ -1,0 +1,146 @@
+package service
+
+import (
+	"ditiketin-be/entity"
+	"ditiketin-be/repository"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"gorm.io/gorm/clause"
+)
+
+type TicketService struct {
+	TicketRepository *repository.TicketRepository
+	EventRepository  *repository.EventRepository
+}
+
+func NewTicketService(ticketRepo *repository.TicketRepository, eventRepo *repository.EventRepository) *TicketService {
+	return &TicketService{TicketRepository: ticketRepo, EventRepository: eventRepo}
+}
+
+func (ts *TicketService) GetTickets(limit int, page int, userID uint64, eventID uint64) (*entity.PaginatedTicket, error) {
+	tickets, totalItems, err := ts.TicketRepository.GetTickets(limit, page, userID, eventID)
+	if err != nil {
+		return nil, errors.New("failed to get data of events")
+	}
+
+	totalPages := int(math.Ceil(float64(totalItems) / float64(limit)))
+
+	return &entity.PaginatedTicket{
+		Items:       tickets,
+		TotalItems:  totalItems,
+		TotalPages:  totalPages,
+		CurrentPage: page,
+	}, nil
+}
+
+func (ts *TicketService) PurchaseTicket(userID uint64, eventID uint64) (*entity.Ticket, error) {
+	tx := ts.EventRepository.DB.Begin()
+	if tx.Error != nil {
+		return nil, fmt.Errorf("gagal memulai transaksi: %v", tx.Error)
+	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			tx.Rollback()
+		}
+	}()
+
+	var event entity.Event
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&event, eventID).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("event dengan ID %d tidak ditemukan", eventID)
+	}
+
+	if event.AvailableTickets <= 0 {
+		tx.Rollback()
+		return nil, fmt.Errorf("tiket untuk event ini sudah habis")
+	}
+
+	event.AvailableTickets--
+	if err := tx.Save(&event).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("gagal memperbarui ketersediaan tiket: %v", err)
+	}
+
+	newTicket := &entity.Ticket{
+		UserID:     userID,
+		EventID:    eventID,
+		TicketCode: fmt.Sprintf("TKT-%d-%d-%d", eventID, userID, time.Now().Unix()),
+		Status:     "sold",
+	}
+
+	if err := tx.Create(newTicket).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("gagal membuat tiket: %v", err)
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return nil, fmt.Errorf("gagal meng-commit transaksi: %v", err)
+	}
+
+	return newTicket, nil
+}
+
+func (ts *TicketService) GetTicketsByUserID(userID uint64) ([]entity.Ticket, error) {
+	return ts.TicketRepository.GetTicketsByUserID(userID)
+}
+
+func (ts *TicketService) GetTicketByID(id uint64) (*entity.Ticket, error) {
+	return ts.TicketRepository.GetTicketByID(id)
+}
+
+func (ts *TicketService) CancelTicket(ticketID uint64, userID uint64, userRole string) (*entity.Ticket, error) {
+	// Mulai transaksi
+	tx := ts.EventRepository.DB.Begin()
+	if tx.Error != nil {
+		return nil, fmt.Errorf("gagal memulai transaksi: %v", tx.Error)
+	}
+	defer func() {
+		if r := recover(); r != nil || tx.Error != nil {
+			tx.Rollback()
+		}
+	}()
+
+	var ticket entity.Ticket
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&ticket, ticketID).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("tiket tidak ditemukan")
+	}
+
+	if ticket.UserID != userID && userRole != "admin" {
+		tx.Rollback()
+		return nil, fmt.Errorf("anda tidak berhak membatalkan tiket ini")
+	}
+
+	if ticket.Status != "sold" {
+		tx.Rollback()
+		return nil, fmt.Errorf("tiket tidak dapat dibatalkan, status saat ini: %s", ticket.Status)
+	}
+
+	if err := tx.Model(&entity.Ticket{}).Where("id = ?", ticketID).Update("status", "cancelled").Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("gagal memperbarui status tiket: %v", err)
+	}
+
+	var event entity.Event
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&event, ticket.EventID).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("event terkait tiket tidak ditemukan: %v", err)
+	}
+
+	event.AvailableTickets++
+	if err := tx.Save(&event).Error; err != nil {
+		tx.Rollback()
+		return nil, fmt.Errorf("gagal mengembalikan tiket ke event: %v", err)
+	}
+
+	if err := tx.Commit().Error; err != nil {
+		return nil, fmt.Errorf("gagal meng-commit transaksi: %v", err)
+	}
+
+	ticket.Status = "cancelled"
+	return &ticket, nil
+}
