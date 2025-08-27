@@ -25,57 +25,99 @@ func (ec *EventController) CreateEvent(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&request); err != nil {
 		response.BuildErrorResponse(c, errors.New("invalid request body"))
+		return
 	}
 
 	event, err := ec.EventService.CreateEvent(&request)
 	if err != nil {
 		response.BuildErrorResponse(c, err)
+		return
 	}
 
 	response.BuildSuccessResponse(c, http.StatusCreated, "Event created successfully", event, nil)
 }
 
-func (c *EventController) GetEvents(ctx *gin.Context) {
-	role, exists := ctx.Get("user_role")
+func (ec *EventController) GetEvents(c *gin.Context) {
+	role, exists := c.Get("user_role")
 	if !exists {
-		ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized"})
+		response.BuildErrorResponse(c, errors.New("Unauthorized"))
 		return
 	}
 
-	limitStr := ctx.DefaultQuery("limit", "10")
-	pageStr := ctx.DefaultQuery("page", "1")
-	status := ctx.Query("status")
-	search := ctx.Query("search")
-	sortBy := ctx.Query("sort_by")
+	limitStr := c.DefaultQuery("limit", "10")
+	pageStr := c.DefaultQuery("page", "1")
+	status := c.Query("status")
+	search := c.Query("search")
+	sortBy := c.Query("sort_by")
 
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "limit harus angka positif"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "limit harus angka positif"})
 		return
 	}
 	page, err := strconv.Atoi(pageStr)
 	if err != nil || page <= 0 {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page harus angka positif"})
+		response.BuildErrorResponse(c, errors.New("page harus angka positif"))
 		return
 	}
 
 	validStatuses := map[string]bool{"active": true, "ongoing": true, "completed": true, "": true}
 	if !validStatuses[strings.ToLower(status)] {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Status tidak valid"})
+		response.BuildErrorResponse(c, errors.New("status tidak valid"))
 		return
 	}
 
 	validSorts := map[string]bool{"price": true, "-price": true, "date": true, "-date": true, "": true}
 	if !validSorts[strings.ToLower(sortBy)] {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "sort_by tidak valid"})
+		response.BuildErrorResponse(c, errors.New("sort by tidak valid"))
 		return
 	}
 
-	events, err := c.EventService.GetEvents(limit, page, status, search, sortBy, role.(string))
+	events, err := ec.EventService.GetEvents(limit, page, status, search, sortBy, role.(string))
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve events", "details": err.Error()})
+		response.BuildErrorResponse(c, err)
 		return
 	}
 
-	ctx.JSON(http.StatusOK, events)
+	response.BuildSuccessResponse(c, http.StatusOK, "Successful get data of events", events, nil)
+}
+
+func (ec *EventController) UpdateEvent(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		response.BuildErrorResponse(c, errors.New("id tidak valid"))
+		return
+	}
+
+	var request entity.UpdateEventRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		response.BuildErrorResponse(c, errors.New("invalid request id"))
+		return
+	}
+
+	event, err := ec.EventService.UpdateEvent(id, &request)
+	if err != nil {
+		response.BuildErrorResponse(c, err)
+		return
+	}
+
+	response.BuildSuccessResponse(c, http.StatusOK, "Event updated successfully", event, nil)
+}
+
+func (ec *EventController) DeleteEvent(c *gin.Context) {
+	idStr := c.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 64)
+	if err != nil {
+		response.BuildErrorResponse(c, errors.New("id tidak valid"))
+		return
+	}
+
+	err = ec.EventService.DeleteEvent(id)
+	if err != nil {
+		response.BuildErrorResponse(c, err)
+		return
+	}
+
+	response.BuildSuccessResponse(c, http.StatusOK, "Event deleted successfully", nil, nil)
 }

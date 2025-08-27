@@ -18,5 +18,8 @@ func SetupEventRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	event := router.Group("/events")
 	{
 		event.POST("", middleware.AdminOnly(), eventController.CreateEvent)
+		event.GET("", middleware.AuthUserMiddleware(), eventController.GetEvents)
+		event.PUT("/:id", middleware.AdminOnly(), eventController.UpdateEvent)
+		event.DELETE("/:id", middleware.AdminOnly(), eventController.DeleteEvent)
 	}
 }

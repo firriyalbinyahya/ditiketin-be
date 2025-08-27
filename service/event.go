@@ -21,6 +21,11 @@ func (es *EventService) CreateEvent(request *entity.CreateEventRequest) (*entity
 		return nil, fmt.Errorf("total_capacity harus lebih dari 0")
 	}
 
+	existingEvent, _ := es.EventRepository.GetEventByName(request.Name)
+	if existingEvent != nil {
+		return nil, fmt.Errorf("nama event '%s' sudah ada", request.Name)
+	}
+
 	event := &entity.Event{
 		Name:             request.Name,
 		Description:      request.Description,
@@ -53,4 +58,61 @@ func (es *EventService) GetEvents(limit int, page int, status string, search str
 		TotalPages:  totalPages,
 		CurrentPage: page,
 	}, nil
+}
+
+func (es *EventService) UpdateEvent(id uint64, request *entity.UpdateEventRequest) (*entity.Event, error) {
+	event, err := es.EventRepository.GetEventByID(id)
+	if err != nil {
+		return nil, fmt.Errorf("event dengan ID %d tidak ditemukan", id)
+	}
+
+	if event.Status == "ongoing" || event.Status == "completed" {
+		return nil, fmt.Errorf("event yang sudah berlangsung atau selesai tidak bisa diubah")
+	}
+
+	ticketsSold := event.TotalCapacity - event.AvailableTickets
+	if request.TotalCapacity > 0 && request.TotalCapacity < ticketsSold {
+		return nil, fmt.Errorf("kapasitas baru tidak boleh kurang dari jumlah tiket yang sudah terjual (%d)", ticketsSold)
+	}
+
+	if request.Name != "" {
+		event.Name = request.Name
+	}
+	if request.Description != "" {
+		event.Description = request.Description
+	}
+	if !request.StartDate.IsZero() {
+		event.StartDate = request.StartDate
+	}
+	if !request.EndDate.IsZero() {
+		event.EndDate = request.EndDate
+	}
+	if request.Location != "" {
+		event.Location = request.Location
+	}
+	if request.TotalCapacity > 0 {
+		event.TotalCapacity = request.TotalCapacity
+		event.AvailableTickets = request.TotalCapacity - ticketsSold
+	}
+	if request.Price >= 0 {
+		event.Price = request.Price
+	}
+	if request.Status != "" {
+		event.Status = request.Status
+	}
+
+	return es.EventRepository.UpdateEvent(event)
+}
+
+func (es *EventService) DeleteEvent(id uint64) error {
+	event, err := es.EventRepository.GetEventByID(id)
+	if err != nil {
+		return fmt.Errorf("event dengan ID %d tidak ditemukan", id)
+	}
+
+	if event.TotalCapacity != event.AvailableTickets {
+		return fmt.Errorf("event tidak dapat dihapus karena sudah ada tiket yang terjual")
+	}
+
+	return es.EventRepository.DeleteEvent(id)
 }

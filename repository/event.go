@@ -74,3 +74,34 @@ func (er *EventRepository) GetFilteredAndPaginatedEvents(
 
 	return events, totalItems, nil
 }
+
+func (er *EventRepository) GetEventByID(id uint64) (*entity.Event, error) {
+	var event entity.Event
+	if err := er.DB.First(&event, id).Error; err != nil {
+		return nil, err
+	}
+	return &event, nil
+}
+
+func (er *EventRepository) UpdateEvent(event *entity.Event) (*entity.Event, error) {
+	if err := er.DB.Save(event).Error; err != nil {
+		return nil, err
+	}
+	return event, nil
+}
+
+func (er *EventRepository) DeleteEvent(id uint64) error {
+	return er.DB.Delete(&entity.Event{}, id).Error
+}
+
+func (er *EventRepository) GetEventByName(name string) (*entity.Event, error) {
+	var event entity.Event
+	result := er.DB.Where("name = ?", name).First(&event)
+	if result.Error == gorm.ErrRecordNotFound {
+		return nil, nil
+	}
+	if result.Error != nil {
+		return nil, result.Error
+	}
+	return &event, nil
+}
