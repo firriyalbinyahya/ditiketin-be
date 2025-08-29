@@ -42,26 +42,19 @@ func (ts *TicketService) PurchaseTicket(userID uint64, eventID uint64) (*entity.
 		return nil, fmt.Errorf("gagal memulai transaksi: %v", tx.Error)
 	}
 
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
+	defer tx.Rollback()
 
 	var event entity.Event
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&event, eventID).Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("event dengan ID %d tidak ditemukan", eventID)
 	}
 
 	if event.AvailableTickets <= 0 {
-		tx.Rollback()
 		return nil, fmt.Errorf("tiket untuk event ini sudah habis")
 	}
 
 	event.AvailableTickets--
 	if err := tx.Save(&event).Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("gagal memperbarui ketersediaan tiket: %v", err)
 	}
 
@@ -72,8 +65,7 @@ func (ts *TicketService) PurchaseTicket(userID uint64, eventID uint64) (*entity.
 		Status:     "sold",
 	}
 
-	if err := tx.Create(newTicket).Error; err != nil {
-		tx.Rollback()
+	if err := ts.TicketRepository.CreateTicketWithTx(tx, newTicket); err != nil {
 		return nil, fmt.Errorf("gagal membuat tiket: %v", err)
 	}
 
@@ -81,7 +73,12 @@ func (ts *TicketService) PurchaseTicket(userID uint64, eventID uint64) (*entity.
 		return nil, fmt.Errorf("gagal meng-commit transaksi: %v", err)
 	}
 
-	return newTicket, nil
+	var fullTicket entity.Ticket
+	if err := ts.TicketRepository.DB.Preload("User").Preload("Event").First(&fullTicket, newTicket.ID).Error; err != nil {
+		return nil, fmt.Errorf("gagal mengambil detail tiket: %v", err)
+	}
+
+	return &fullTicket, nil
 }
 
 func (ts *TicketService) GetTicketsByUserID(userID uint64) ([]entity.Ticket, error) {
@@ -98,42 +95,33 @@ func (ts *TicketService) CancelTicket(ticketID uint64, userID uint64, userRole s
 	if tx.Error != nil {
 		return nil, fmt.Errorf("gagal memulai transaksi: %v", tx.Error)
 	}
-	defer func() {
-		if r := recover(); r != nil || tx.Error != nil {
-			tx.Rollback()
-		}
-	}()
+
+	defer tx.Rollback()
 
 	var ticket entity.Ticket
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&ticket, ticketID).Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("tiket tidak ditemukan")
 	}
 
 	if ticket.UserID != userID && userRole != "admin" {
-		tx.Rollback()
 		return nil, fmt.Errorf("anda tidak berhak membatalkan tiket ini")
 	}
 
 	if ticket.Status != "sold" {
-		tx.Rollback()
 		return nil, fmt.Errorf("tiket tidak dapat dibatalkan, status saat ini: %s", ticket.Status)
 	}
 
 	if err := tx.Model(&entity.Ticket{}).Where("id = ?", ticketID).Update("status", "cancelled").Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("gagal memperbarui status tiket: %v", err)
 	}
 
 	var event entity.Event
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&event, ticket.EventID).Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("event terkait tiket tidak ditemukan: %v", err)
 	}
 
 	event.AvailableTickets++
 	if err := tx.Save(&event).Error; err != nil {
-		tx.Rollback()
 		return nil, fmt.Errorf("gagal mengembalikan tiket ke event: %v", err)
 	}
 
@@ -141,6 +129,10 @@ func (ts *TicketService) CancelTicket(ticketID uint64, userID uint64, userRole s
 		return nil, fmt.Errorf("gagal meng-commit transaksi: %v", err)
 	}
 
-	ticket.Status = "cancelled"
-	return &ticket, nil
+	var fullTicket entity.Ticket
+	if err := ts.TicketRepository.DB.Preload("User").Preload("Event").First(&fullTicket, ticket.ID).Error; err != nil {
+		return nil, fmt.Errorf("gagal mengambil detail tiket setelah pembatalan: %v", err)
+	}
+
+	return &fullTicket, nil
 }

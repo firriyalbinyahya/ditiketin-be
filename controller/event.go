@@ -52,7 +52,7 @@ func (ec *EventController) GetEvents(c *gin.Context) {
 
 	limit, err := strconv.Atoi(limitStr)
 	if err != nil || limit <= 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "limit harus angka positif"})
+		response.BuildErrorResponse(c, errors.New("limit harus angka positif"))
 		return
 	}
 	page, err := strconv.Atoi(pageStr)

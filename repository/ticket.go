@@ -24,7 +24,10 @@ func (tr *TicketRepository) CreateTicketWithTx(tx *gorm.DB, ticket *entity.Ticke
 
 func (tr *TicketRepository) GetTicketsByUserID(userID uint64) ([]entity.Ticket, error) {
 	var tickets []entity.Ticket
-	if err := tr.DB.Where("user_id = ?", userID).Find(&tickets).Error; err != nil {
+	if err := tr.DB.Where("user_id = ?", userID).
+		Preload("User").
+		Preload("Event").
+		Find(&tickets).Error; err != nil {
 		return nil, err
 	}
 	return tickets, nil
@@ -32,7 +35,7 @@ func (tr *TicketRepository) GetTicketsByUserID(userID uint64) ([]entity.Ticket, 
 
 func (tr *TicketRepository) GetTicketByID(id uint64) (*entity.Ticket, error) {
 	var ticket entity.Ticket
-	if err := tr.DB.First(&ticket, id).Error; err != nil {
+	if err := tr.DB.Preload("User").Preload("Event").First(&ticket, id).Error; err != nil {
 		return nil, err
 	}
 	return &ticket, nil
@@ -57,13 +60,13 @@ func (tr *TicketRepository) GetTickets(limit int, page int, userID uint64, event
 	}
 
 	offset := (page - 1) * limit
-	if err := query.Limit(limit).Offset(offset).Find(&tickets).Error; err != nil {
+	if err := query.Preload("User").Preload("Event").
+		Limit(limit).Offset(offset).Find(&tickets).Error; err != nil {
 		return nil, 0, err
 	}
 
 	return tickets, totalItems, nil
 }
-
 func (tr *TicketRepository) UpdateTicketStatus(id uint64, status string) error {
 	return tr.DB.Model(&entity.Ticket{}).Where("id = ?", id).Update("status", status).Error
 }

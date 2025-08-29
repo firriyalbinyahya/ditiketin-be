@@ -10,5 +10,7 @@ func SetupRoutes(router *gin.Engine, db *gorm.DB) {
 	{
 		SetupAuthRoutes(api, db)
 		SetupEventRoutes(api, db)
+		SetupTicketRoutes(api, db)
+		SetupReportRoutes(api, db)
 	}
 }
