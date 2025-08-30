@@ -65,7 +65,7 @@ func (tc *TicketController) GetTickets(c *gin.Context) {
 	userID := uint64(0) // Default: 0 untuk admin (semua user)
 	role, exists := c.Get("user_role")
 	if !exists || role == "user" {
-		userIDStr, _ := c.Get("user_id") // Jika user, ambil ID-nya
+		userIDStr, _ := c.Get("user_id")
 		userID, _ = userIDStr.(uint64)
 	}
 

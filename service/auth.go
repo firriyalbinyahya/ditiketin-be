@@ -157,6 +157,9 @@ func (as *AuthService) RefreshToken(refreshToken string) (*entity.UserLoginRespo
 	}
 
 	return &entity.UserLoginResponse{
+		Username:       user.Username,
+		Email:          user.Email,
+		Role:           user.Role,
 		AccessToken:    newAccessToken,
 		AccessExpired:  accessExp,
 		RefreshToken:   refreshToken,
