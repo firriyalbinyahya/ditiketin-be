@@ -49,6 +49,14 @@ func (ts *TicketService) PurchaseTicket(userID uint64, eventID uint64) (*entity.
 		return nil, fmt.Errorf("event dengan ID %d tidak ditemukan", eventID)
 	}
 
+	now := time.Now()
+	if now.After(event.StartDate) {
+		return nil, fmt.Errorf("tiket tidak dapat dibeli karena event sudah dimulai")
+	}
+	if now.After(event.EndDate) {
+		return nil, fmt.Errorf("tiket tidak dapat dibeli karena event sudah selesai")
+	}
+
 	if event.AvailableTickets <= 0 {
 		return nil, fmt.Errorf("tiket untuk event ini sudah habis")
 	}

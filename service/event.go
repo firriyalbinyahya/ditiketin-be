@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 )
 
 type EventService struct {
@@ -75,6 +76,25 @@ func (es *EventService) UpdateEvent(id uint64, request *entity.UpdateEventReques
 		return nil, fmt.Errorf("kapasitas baru tidak boleh kurang dari jumlah tiket yang sudah terjual (%d)", ticketsSold)
 	}
 
+	if request.Status != nil {
+		newStatus := *request.Status
+		now := time.Now()
+
+		if newStatus == "ongoing" {
+			if now.Before(event.StartDate) {
+				return nil, fmt.Errorf("tidak bisa mengubah status ke 'ongoing' karena event belum dimulai")
+			}
+		}
+
+		if newStatus == "completed" {
+			if now.Before(event.EndDate) {
+				return nil, fmt.Errorf("tidak bisa mengubah status ke 'completed' karena event belum selesai")
+			}
+		}
+
+		event.Status = newStatus
+	}
+
 	if request.Name != nil {
 		event.Name = *request.Name
 	}
@@ -96,9 +116,6 @@ func (es *EventService) UpdateEvent(id uint64, request *entity.UpdateEventReques
 	}
 	if request.Price != nil {
 		event.Price = *request.Price
-	}
-	if request.Status != nil {
-		event.Status = *request.Status
 	}
 
 	return es.EventRepository.UpdateEvent(event)
