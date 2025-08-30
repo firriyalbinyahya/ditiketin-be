@@ -120,6 +120,11 @@ func (ts *TicketService) CancelTicket(ticketID uint64, userID uint64, userRole s
 		return nil, fmt.Errorf("event terkait tiket tidak ditemukan: %v", err)
 	}
 
+	// KONDISI PENTING: Validasi H-2 sebelum event
+	if time.Until(event.StartDate) <= 48*time.Hour {
+		return nil, fmt.Errorf("pembatalan tiket hanya bisa dilakukan maksimal 2 hari sebelum event dimulai")
+	}
+
 	event.AvailableTickets++
 	if err := tx.Save(&event).Error; err != nil {
 		return nil, fmt.Errorf("gagal mengembalikan tiket ke event: %v", err)
