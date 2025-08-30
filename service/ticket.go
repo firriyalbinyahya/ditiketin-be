@@ -20,8 +20,8 @@ func NewTicketService(ticketRepo *repository.TicketRepository, eventRepo *reposi
 	return &TicketService{TicketRepository: ticketRepo, EventRepository: eventRepo}
 }
 
-func (ts *TicketService) GetTickets(limit int, page int, userID uint64, eventID uint64) (*entity.PaginatedTicket, error) {
-	tickets, totalItems, err := ts.TicketRepository.GetTickets(limit, page, userID, eventID)
+func (ts *TicketService) GetTickets(limit int, page int, userID uint64, eventID uint64, status string) (*entity.PaginatedTicket, error) {
+	tickets, totalItems, err := ts.TicketRepository.GetTickets(limit, page, userID, eventID, status)
 	if err != nil {
 		return nil, errors.New("failed to get data of events")
 	}

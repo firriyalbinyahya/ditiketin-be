@@ -41,7 +41,7 @@ func (tr *TicketRepository) GetTicketByID(id uint64) (*entity.Ticket, error) {
 	return &ticket, nil
 }
 
-func (tr *TicketRepository) GetTickets(limit int, page int, userID uint64, eventID uint64) ([]entity.Ticket, int64, error) {
+func (tr *TicketRepository) GetTickets(limit int, page int, userID uint64, eventID uint64, status string) ([]entity.Ticket, int64, error) {
 	var tickets []entity.Ticket
 	var totalItems int64
 
@@ -53,6 +53,10 @@ func (tr *TicketRepository) GetTickets(limit int, page int, userID uint64, event
 
 	if eventID != 0 {
 		query = query.Where("event_id = ?", eventID)
+	}
+
+	if status != "" {
+		query = query.Where("status = ?", status)
 	}
 
 	if err := query.Count(&totalItems).Error; err != nil {

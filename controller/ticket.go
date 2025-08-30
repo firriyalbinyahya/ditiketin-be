@@ -72,6 +72,7 @@ func (tc *TicketController) GetTickets(c *gin.Context) {
 	limitStr := c.DefaultQuery("limit", "10")
 	pageStr := c.DefaultQuery("page", "1")
 	eventIDStr := c.Query("event_id")
+	status := c.Query("status")
 
 	limit, _ := strconv.Atoi(limitStr)
 	page, _ := strconv.Atoi(pageStr)
@@ -91,7 +92,7 @@ func (tc *TicketController) GetTickets(c *gin.Context) {
 		eventID = parsedEventID
 	}
 
-	tickets, err := tc.TicketService.GetTickets(limit, page, userID, eventID)
+	tickets, err := tc.TicketService.GetTickets(limit, page, userID, eventID, status)
 	if err != nil {
 		response.BuildErrorResponse(c, err)
 		return
